@@ -91,7 +91,7 @@ const MODE = process.env.PAYMENT_MODE === 'live' ? 'live' : 'sandbox';
 if (process.env.VERCEL && !REMOTE_STORE_ENABLED) {
   throw new Error('Connect an Upstash Redis store to preserve order requests and admin settings on Vercel.');
 }
-await mkdir(DATA_DIR, { recursive: true });
+if (!process.env.VERCEL) await mkdir(DATA_DIR, { recursive: true });
 
 let storeCatalog = JSON.parse(await readFile(STORE_CATALOG_FILE, 'utf8'));
 let storeSettings = { priceOverrides: {}, discountPercentages: {}, notice: { text: '', active: false } };
