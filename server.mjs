@@ -755,6 +755,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Method not allowed.' });
     const relative = pathname === '/' ? 'index.html' : pathname === '/admin' ? 'admin.html' : pathname.replace(/^\/+/, '');
+    if (relative.startsWith('.') || ['store-settings.json', 'orders.json', 'order-inquiries.json'].includes(relative)) return json(res, 404, { error: 'Not found.' });
     const filePath = path.resolve(OUTPUTS, relative);
     if (!filePath.startsWith(`${OUTPUTS}${path.sep}`)) return json(res, 404, { error: 'Not found.' });
     let content;
