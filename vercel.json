@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "server.ts": {
+    "server.mjs": {
       "includeFiles": "{outputs/**/*,data/store-catalog.json,*.html,*.js,*.css,store-catalog.json}"
     }
   }
