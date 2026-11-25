@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const OUTPUTS = path.join(ROOT, 'outputs');
-const DATA_DIR = path.join(ROOT, 'data');
+// Support both the recommended outputs/data layout and older flat uploads.
+const OUTPUTS = existsSync(path.join(ROOT, 'outputs')) ? path.join(ROOT, 'outputs') : ROOT;
+const DATA_DIR = existsSync(path.join(ROOT, 'data')) ? path.join(ROOT, 'data') : ROOT;
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const INQUIRIES_FILE = path.join(DATA_DIR, 'order-inquiries.json');
-const STORE_CATALOG_FILE = path.join(DATA_DIR, 'store-catalog.json');
+const STORE_CATALOG_FILE = existsSync(path.join(DATA_DIR, 'store-catalog.json'))
+  ? path.join(DATA_DIR, 'store-catalog.json')
+  : path.join(ROOT, 'store-catalog.json');
 const STORE_SETTINGS_FILE = path.join(DATA_DIR, 'store-settings.json');
 let REMOTE_STORE_ENABLED = false;
 const REMOTE_KEYS = {
