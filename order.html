@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Send an order request · Subify Nepal</title>
+  <meta name="description" content="Tell Subify Nepal which subscriptions, games, top-ups, or digital products you are interested in. Agree the final price by message.">
+  <link rel="stylesheet" href="apple.css">
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="stylesheet" href="order.css">
+</head>
+<body class="catalog-page">
+  <div class="catalog-topline">Order requests · no payment collected on this website</div>
+  <header class="catalog-header">
+    <a class="wordmark" href="index.html">Subify Nepal<span>®</span></a>
+    <nav class="catalog-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="digital.html">Subscriptions</a><a href="games.html">Games</a><a href="order.html" aria-current="page">Order request</a></nav>
+  </header>
+  <main class="order-shell">
+    <section class="order-intro">
+      <p class="eyebrow">START A CONVERSATION</p>
+      <h1>What would you<br><em>like to order?</em></h1>
+      <p>Send us the products you are interested in and choose where we can reach you. We’ll contact you to confirm availability and agree the final price or discount before anything is paid.</p>
+      <div class="order-promise"><span aria-hidden="true">✳</span><div><b>Request first. Discuss by message.</b><small>Submitting this form does not place a paid order or charge you.</small></div></div>
+    </section>
+    <form id="order-form" class="order-form">
+      <section class="order-form-section">
+        <div class="order-section-heading"><div><p class="eyebrow">YOUR REQUEST</p><h2>Choose products</h2></div><span class="order-step">01</span></div>
+        <div id="order-items" class="order-items"></div>
+        <button class="order-add-item" id="add-order-item" type="button">＋ Add another product</button>
+        <p class="order-smallprint">Catalog prices and discounts are references. We will confirm the final amount with you in chat.</p>
+      </section>
+      <section class="order-form-section">
+        <div class="order-section-heading"><div><p class="eyebrow">HOW TO REACH YOU</p><h2>Your contact details</h2></div><span class="order-step">02</span></div>
+        <div class="order-fields">
+          <label class="order-field order-field-full" for="buyer-name">Your name<input id="buyer-name" name="name" type="text" autocomplete="name" maxlength="120" required placeholder="Name we should use"></label>
+          <label class="order-field" for="contact-method">Preferred app<select id="contact-method" name="contactMethod" required><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="instagram">Instagram</option><option value="email">Email</option><option value="other">Other messaging app</option></select></label>
+          <label class="order-field" for="buyer-contact"><span id="contact-label">Phone number with country code</span><input id="buyer-contact" name="contact" type="text" autocomplete="on" maxlength="180" required placeholder="e.g. +977 98…"></label>
+          <label class="order-field order-field-full" for="order-notes">Order notes <span class="order-optional">Optional</span><textarea id="order-notes" name="notes" rows="4" maxlength="1000" placeholder="For game top-ups, you can add your player ID or server here."></textarea><small>Only share details needed for this request. Never include passwords, one-time codes, payment PINs, or recovery phrases.</small></label>
+        </div>
+        <label class="order-consent"><input id="contact-consent" type="checkbox" required><span>Subify Nepal may use these details to reply about this order request.</span></label>
+        <button class="button button-dark order-submit" type="submit"><span>Send order request</span><span aria-hidden="true">↗</span></button>
+        <p id="order-status" class="order-status" role="status" aria-live="polite" hidden></p>
+      </section>
+    </form>
+  </main>
+  <footer class="catalog-footer"><a href="index.html">Subify Nepal</a><a href="digital.html">Catalog</a><a href="games.html">Games</a><a href="admin.html">Admin</a><small>Brand names belong to their owners.</small></footer>
+  <script src="catalog-data.js"></script>
+  <script src="order.js"></script>
+</body>
+</html>
