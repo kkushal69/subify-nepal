@@ -88,12 +88,16 @@ async function loadDotEnv() {
 }
 
 await loadDotEnv();
-REMOTE_STORE_ENABLED = Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+const REDIS_REST_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_REST_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+REMOTE_STORE_ENABLED = Boolean(REDIS_REST_URL && REDIS_REST_TOKEN);
 const PORT = Number(process.env.PORT || 4173);
 const MODE = process.env.PAYMENT_MODE === 'live' ? 'live' : 'sandbox';
 if (process.env.VERCEL && !REMOTE_STORE_ENABLED) {
   throw new Error('Connect an Upstash Redis store to preserve order requests and admin settings on Vercel.');
 }
+// Vercel's deployment filesystem is read-only. The Redis store is used there;
+// create the local data directory only when running outside Vercel.
 if (!process.env.VERCEL) await mkdir(DATA_DIR, { recursive: true });
 
 let storeCatalog = JSON.parse(await readFile(STORE_CATALOG_FILE, 'utf8'));
