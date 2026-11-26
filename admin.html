@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex, nofollow">
   <title>Store admin · Subify Nepal</title>
   <link rel="stylesheet" href="apple.css">
   <link rel="stylesheet" href="catalog.css">
@@ -42,6 +43,25 @@
         <label for="notice-text">Notice text</label>
         <textarea id="notice-text" maxlength="280" placeholder="e.g. Orders are being prepared; availability will be updated shortly."></textarea>
         <div class="admin-notice-row"><label><input id="notice-active" type="checkbox"> Show this notice</label><span id="notice-count" class="catalog-meta">0 / 280</span></div>
+      </section>
+      <section class="admin-panel">
+        <h2>Add a product</h2>
+        <p>New products appear in the public catalog immediately after saving. Add one starter plan; you can adjust its NPR price below.</p>
+        <form id="product-form" class="admin-product-form">
+          <label>Product name<input name="name" required maxlength="100" placeholder="e.g. Disney+"></label>
+          <label>Category<select name="category" required><option value="subscriptions">Subscriptions</option><option value="vpn">VPNs</option><option value="gift-cards">Gift cards</option><option value="gaming">Memberships</option><option value="topups">Game / creator top-ups</option><option value="games">Games</option><option value="physical">Physical products</option></select></label>
+          <label>Type<input name="type" required maxlength="80" placeholder="e.g. Streaming"></label>
+          <label>Provider domain<input name="domain" required maxlength="253" placeholder="disneyplus.com"></label>
+          <label class="admin-product-wide">Description<textarea name="description" required maxlength="500" placeholder="Briefly describe this product and any important availability notes."></textarea></label>
+          <label class="admin-product-wide">Price source URL<input name="source" type="url" maxlength="500" placeholder="https://provider.example/pricing"></label>
+          <label>First plan / option<input name="planName" required maxlength="100" placeholder="Monthly"></label>
+          <label>Reference price · USD<input name="usd" type="number" required min="0.01" max="100000" step="0.01" placeholder="9.99"></label>
+          <label>Billing term<select name="term" required><option value="month">Per month</option><option value="year">Per year</option><option value="one-time">One-time</option></select></label>
+          <button class="admin-button" type="submit">Add product</button>
+          <span id="product-message" class="admin-message" role="status"></span>
+        </form>
+        <h3>Manage products</h3><p>Deleting a product removes it from the live catalog and order form.</p>
+        <div id="admin-product-list" class="admin-product-list"></div>
       </section>
       <section class="admin-panel">
         <h2>Catalog prices & discounts</h2>
