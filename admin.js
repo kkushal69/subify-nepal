@@ -61,6 +61,7 @@
   }
   function render(data) {
     const products = data.products || [];
+    $('#admin-product-list').innerHTML = products.length ? products.map(product => `<article class="admin-product-row"><div><b>${esc(product.name)}</b><small>${esc(product.category)} · ${esc(product.type)} · ${(product.plans || []).length} plan(s)</small></div><button class="admin-button secondary" type="button" data-delete-product="${esc(product.id)}">Delete</button></article>`).join('') : '<p class="admin-lede">No products in the catalog.</p>';
     const rows = products.flatMap(product => (product.plans || []).map(plan => {
       const regularPrice = Number(plan.listPriceNpr ?? plan.priceNpr);
       const discountPercent = Number(plan.discountPercent || 0);
@@ -112,6 +113,28 @@
     event.preventDefault(); loginMessage.textContent = 'Signing in…';
     try { await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#admin-password').value }) }); $('#admin-password').value = ''; await loadDashboard(); }
     catch (error) { loginMessage.textContent = error.message; }
+  });
+  $('#product-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const message = $('#product-message');
+    const values = Object.fromEntries(new FormData(form));
+    values.usd = Number(values.usd);
+    message.textContent = 'Adding product…';
+    try {
+      await request('/api/admin/products', { method: 'POST', body: JSON.stringify(values) });
+      form.reset();
+      message.textContent = 'Product added to the live catalog.';
+      await loadDashboard();
+    } catch (error) { message.textContent = error.message; }
+  });
+  $('#admin-product-list').addEventListener('click', async event => {
+    const button = event.target.closest('[data-delete-product]');
+    if (!button) return;
+    if (!window.confirm(`Delete ${button.closest('.admin-product-row').querySelector('b').textContent} from the live catalog?`)) return;
+    button.disabled = true;
+    try { await request(`/api/admin/products/${encodeURIComponent(button.dataset.deleteProduct)}`, { method: 'DELETE' }); await loadDashboard(); }
+    catch (error) { button.disabled = false; $('#product-message').textContent = error.message; }
   });
   $('#logout-button').addEventListener('click', async () => { try { await request('/api/admin/logout', { method: 'POST', body: '{}' }); } catch {} setSignedIn(false); });
   $('#notice-text').addEventListener('input', () => $('#notice-count').textContent = `${$('#notice-text').value.length} / 280`);
