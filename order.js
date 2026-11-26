@@ -140,8 +140,8 @@
     catalog = data;
     document.querySelectorAll('.order-item-row[data-kind="catalog"]').forEach(row => {
       const productSelect = row.querySelector('[data-order-product]');
-      const selectedProduct = productSelect.value;
-      const selectedPlan = row.querySelector('[data-order-plan]').value;
+      const selectedProduct = productSelect.value || params.get('product') || '';
+      const selectedPlan = row.querySelector('[data-order-plan]').value || params.get('plan') || '';
       productSelect.innerHTML = `<option value="">Choose a product</option>${availableProducts().map(item => `<option value="${escape(item.id)}">${escape(item.name)}</option>`).join('')}`;
       productSelect.value = selectedProduct;
       setPlanOptions(row, selectedPlan);
