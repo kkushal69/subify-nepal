@@ -19,6 +19,7 @@ const STORE_SETTINGS_FILE = path.join(DATA_DIR, 'store-settings.json');
 let REMOTE_STORE_ENABLED = false;
 const REMOTE_KEYS = {
   settings: 'subify-nepal:store-settings',
+  catalog: 'subify-nepal:store-catalog',
   orders: 'subify-nepal:orders',
   inquiryIds: 'subify-nepal:order-inquiry-ids',
   inquiryPrefix: 'subify-nepal:order-inquiry:'
@@ -26,10 +27,10 @@ const REMOTE_KEYS = {
 
 async function remoteCommand(...command) {
   if (!REMOTE_STORE_ENABLED) throw new Error('Persistent store is not configured.');
-  const response = await fetch(process.env.UPSTASH_REDIS_REST_URL, {
+  const response = await fetch(REDIS_REST_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN}`,
+      Authorization: `Bearer ${REDIS_REST_TOKEN}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(command)
@@ -48,10 +49,10 @@ async function readRemoteJson(key, fallback) {
 async function readRemoteInquiries(limit = 150) {
   const ids = await remoteCommand('LRANGE', REMOTE_KEYS.inquiryIds, 0, Math.max(0, limit - 1));
   if (!Array.isArray(ids) || !ids.length) return [];
-  const response = await fetch(`${process.env.UPSTASH_REDIS_REST_URL.replace(/\/$/, '')}/pipeline`, {
+  const response = await fetch(`${REDIS_REST_URL.replace(/\/$/, '')}/pipeline`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN}`,
+      Authorization: `Bearer ${REDIS_REST_TOKEN}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(ids.map(id => ['GET', `${REMOTE_KEYS.inquiryPrefix}${id}`]))
@@ -101,6 +102,7 @@ if (process.env.VERCEL && !REMOTE_STORE_ENABLED) {
 if (!process.env.VERCEL) await mkdir(DATA_DIR, { recursive: true });
 
 let storeCatalog = JSON.parse(await readFile(STORE_CATALOG_FILE, 'utf8'));
+if (REMOTE_STORE_ENABLED) storeCatalog = await readRemoteJson(REMOTE_KEYS.catalog, storeCatalog);
 let storeSettings = { priceOverrides: {}, discountPercentages: {}, notice: { text: '', active: false } };
 try {
   const savedSettings = JSON.parse(await readFile(STORE_SETTINGS_FILE, 'utf8'));
@@ -121,6 +123,19 @@ function persistStoreSettings() {
     await rename(temp, STORE_SETTINGS_FILE);
   });
   return settingsWriteQueue;
+}
+let catalogWriteQueue = Promise.resolve();
+function persistStoreCatalog() {
+  catalogWriteQueue = catalogWriteQueue.then(async () => {
+    if (REMOTE_STORE_ENABLED) {
+      await remoteCommand('SET', REMOTE_KEYS.catalog, JSON.stringify(storeCatalog));
+      return;
+    }
+    const temp = `${STORE_CATALOG_FILE}.${process.pid}.tmp`;
+    await writeFile(temp, JSON.stringify(storeCatalog, null, 2), { mode: 0o600 });
+    await rename(temp, STORE_CATALOG_FILE);
+  });
+  return catalogWriteQueue;
 }
 function catalogWithPrices(admin = false) {
   return {
@@ -259,6 +274,7 @@ async function updateRemoteInquiry(id, status, updatedAt) {
 
 async function refreshRemoteState() {
   if (!REMOTE_STORE_ENABLED) return;
+  storeCatalog = await readRemoteJson(REMOTE_KEYS.catalog, storeCatalog);
   storeSettings = normalizeStoreSettings(await readRemoteJson(REMOTE_KEYS.settings, storeSettings));
   orders = normalizeOrders(await readRemoteJson(REMOTE_KEYS.orders, orders));
   orderInquiries = await readRemoteInquiries();
@@ -468,6 +484,63 @@ async function handleAdminSettingsSave(req, res) {
   }
   await persistStoreSettings();
   return json(res, 200, { saved: true });
+}
+
+function productSlug(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+}
+async function handleAdminProductCreate(req, res) {
+  if (!requestHasSameOrigin(req)) return json(res, 403, { error: 'Changes must be submitted from this site.' });
+  if (!adminSessionValid(req)) return json(res, 401, { error: 'Please sign in again to continue.' });
+  await refreshRemoteCatalog();
+  let body;
+  try { body = await readBody(req); } catch { return json(res, 400, { error: 'Invalid product details.' }); }
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const type = typeof body.type === 'string' ? body.type.trim() : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const domain = typeof body.domain === 'string' ? body.domain.trim().toLowerCase() : '';
+  const category = typeof body.category === 'string' ? body.category : '';
+  const planName = typeof body.planName === 'string' ? body.planName.trim() : '';
+  const term = typeof body.term === 'string' ? body.term : '';
+  const usd = Number(body.usd);
+  const categories = new Set(['subscriptions', 'vpn', 'gift-cards', 'physical', 'gaming', 'topups', 'games']);
+  if (name.length < 2 || name.length > 100 || type.length < 2 || type.length > 80 || description.length < 5 || description.length > 500) return json(res, 400, { error: 'Enter a product name, type, and description within the listed limits.' });
+  if (!categories.has(category)) return json(res, 400, { error: 'Choose a valid product category.' });
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(domain)) return json(res, 400, { error: 'Enter a valid provider domain, such as spotify.com.' });
+  if (planName.length < 1 || planName.length > 100 || !['month', 'year', 'one-time'].includes(term) || !Number.isFinite(usd) || usd <= 0 || usd > 100000) return json(res, 400, { error: 'Enter a plan name, term, and valid USD reference price.' });
+  const source = typeof body.source === 'string' ? body.source.trim() : '';
+  if (source && (source.length > 500 || !/^https:\/\//i.test(source))) return json(res, 400, { error: 'Price source must be an HTTPS URL.' });
+  const id = productSlug(name);
+  const planId = productSlug(`${id}-${planName}`);
+  if (!id || storeCatalog.products.some(product => product.id === id) || storeCatalog.products.some(product => product.plans.some(plan => plan.id === planId))) return json(res, 409, { error: 'A product with that name already exists. Use a distinct name.' });
+  const product = { id, name, category, type, domain, description, source, adminManaged: true, plans: [{ id: planId, name: planName, usd: Math.round(usd * 100) / 100, term, estimate: true }] };
+  storeCatalog.products.push(product);
+  try { await persistStoreCatalog(); }
+  catch {
+    storeCatalog.products = storeCatalog.products.filter(item => item.id !== id);
+    return json(res, 500, { error: 'Could not save the product. Please try again.' });
+  }
+  return json(res, 201, { saved: true, product });
+}
+async function handleAdminProductDelete(req, res, id) {
+  if (!requestHasSameOrigin(req)) return json(res, 403, { error: 'Changes must be submitted from this site.' });
+  if (!adminSessionValid(req)) return json(res, 401, { error: 'Please sign in again to continue.' });
+  await refreshRemoteCatalog();
+  await refreshRemoteSettings();
+  const index = storeCatalog.products.findIndex(product => product.id === id);
+  if (index < 0) return json(res, 404, { error: 'Product not found.' });
+  const [removed] = storeCatalog.products.splice(index, 1);
+  const planIds = new Set(removed.plans.map(plan => plan.id));
+  for (const planId of planIds) { delete storeSettings.priceOverrides[planId]; delete storeSettings.discountPercentages[planId]; }
+  try { await Promise.all([persistStoreCatalog(), persistStoreSettings()]); }
+  catch {
+    storeCatalog.products.splice(index, 0, removed);
+    return json(res, 500, { error: 'Could not delete the product. Please try again.' });
+  }
+  return json(res, 200, { deleted: true });
+}
+async function refreshRemoteCatalog() {
+  if (REMOTE_STORE_ENABLED) storeCatalog = await readRemoteJson(REMOTE_KEYS.catalog, storeCatalog);
 }
 
 function createOrderItems(lines) {
@@ -714,6 +787,7 @@ const server = createServer(async (req, res) => {
   const pathname = decodeURIComponent(url.pathname);
   try {
     if (pathname === '/api/store-catalog' && req.method === 'GET') {
+      await refreshRemoteCatalog();
       await refreshRemoteSettings();
       return json(res, 200, catalogWithPrices(false));
     }
@@ -723,6 +797,9 @@ const server = createServer(async (req, res) => {
 
     if (pathname === '/api/admin/session' && req.method === 'GET') return json(res, 200, { configured: adminConfigured(), authenticated: adminSessionValid(req) });
     if (pathname === '/api/admin/login' && req.method === 'POST') return await handleAdminLogin(req, res);
+    if (pathname === '/api/admin/products' && req.method === 'POST') return await handleAdminProductCreate(req, res);
+    const productAdminRoute = pathname.match(/^\/api\/admin\/products\/([a-z0-9-]+)$/);
+    if (productAdminRoute && req.method === 'DELETE') return await handleAdminProductDelete(req, res, productAdminRoute[1]);
     if (pathname === '/api/admin/logout' && req.method === 'POST') {
       if (!requestHasSameOrigin(req)) return json(res, 403, { error: 'Sign-out must come from this site.' });
       res.setHeader('Set-Cookie', 'subify_admin=; Path=/api/admin; HttpOnly; SameSite=Strict; Max-Age=0');
